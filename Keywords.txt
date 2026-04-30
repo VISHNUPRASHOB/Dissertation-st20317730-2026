@@ -1,0 +1,27 @@
+# IEEE Search Keywords for Dissertation: Mutual TLS Performance Evaluation
+
+## Primary Keywords
+- Mutual TLS (mTLS)
+- Performance Overhead / Latency Evaluation
+- Edge Computing Security
+- Zero-Trust Architecture (ZTA)
+- Certificate-based Authentication
+- IoT Security Protocols
+
+## Secondary/Technical Keywords
+- Handshake Latency / Handshake Duration
+- Resource-constrained devices (specifically for Edge)
+- RSA vs ECDSA performance
+- SSL/TLS Handshake Optimization
+- PKI (Public Key Infrastructure) for Edge
+- Man-in-the-middle (MITM) protection overhead
+
+## IEEE Xplore Search Strings
+1. `("mutual TLS" OR "mTLS") AND ("latency" OR "performance overhead") AND ("edge computing" OR "IoT")`
+2. `("certificate authentication") AND ("handshake latency") AND ("resource-constrained")`
+3. `("Zero-Trust Architecture") AND ("mutual authentication") AND ("performance evaluation")`
+
+## Suggested References Search (Introduction help)
+- "Impact of Mutual TLS on Edge Computing Performance"
+- "Comparative analysis of TLS 1.3 handshake optimization in IoT"
+- "Performance evaluation of certificate-based authentication in cloud-edge environments"

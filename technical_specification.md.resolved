@@ -1,0 +1,66 @@
+# Technical Specification: Mutual TLS Performance Evaluation System
+
+This document provides a high-fidelity technical breakdown of the system architecture, protocol logic, and benchmarking parameters for AI-to-AI handoff and technical documentation.
+
+## 1. System Architecture
+The system follows a **Three-Tier Architectural Model** simulated in a local environment to isolate protocol overhead from network jitter.
+
+*   **Identity Provider (PKI)**: A programmatic Certificate Authority (CA) using the Python `cryptography` library.
+*   **Cloud Service Layer**: An asynchronous REST API (FastAPI) running on Uvicorn, capable of dynamic SSL/TLS context switching.
+*   **Edge Layer**: A discrete client (Requests/C3) simulating resource-constrained device characteristics.
+
+## 2. Programmatic Implementation Details
+
+### A. PKI & Cryptographic Parameters
+The system implements a **Single-Level CA Hierarchy**.
+*   **Asymmetric Algorithm**: RSA (Key length: 2048 bits).
+*   **Hashing Algorithm**: SHA-256.
+*   **Certificate Format**: X.509 v3.
+*   **Mandatory Extensions**:
+    *   `KeyUsage`: Digital Signature, Key Encipherment, Key Cert Sign (CA).
+    *   `ExtendedKeyUsage`: `SERVER_AUTH` (for cloud), `CLIENT_AUTH` (for edge).
+    *   `SubjectAlternativeName (SAN)`: Critical for modern TLS verification, mapped to `127.0.0.1` and `localhost`.
+    *   `SKI/AKI`: Subject/Authority Key Identifiers to prevent "Missing Authority Key Identifier" errors in strict SSL libraries.
+
+### B. Protocol Logic (The "Switch")
+The server ([run_server.py](file:///e:/2026/Dessertation/Dessertation/cloud_server/run_server.py)) manages connection security using the `ssl` module:
+1.  **Standard TLS (Mode: `tls`)**:
+    *   `ssl_context.verify_mode = ssl.CERT_NONE`
+    *   The server presents its certificate; the client verifies the trust chain against the Root CA.
+2.  **Mutual TLS (Mode: `mtls`)**:
+    *   `ssl_context.verify_mode = ssl.CERT_REQUIRED`
+    *   `ssl_context.load_verify_locations(ca_cert)`
+    *   The server mandates a client certificate. The handshake only completes if the client provides a certificate signed by the recognized Root CA.
+
+### C. Benchmarking Logic ([runner.py](file:///e:/2026/Dessertation/Dessertation/benchmarking/runner.py))
+The benchmarking suite uses a **Process-Isolation Strategy**:
+1.  **Server Lifecycle**: A subprocess is spawned for each mode (`Popen`).
+2.  **Health-Checking**: The orchestrator performs an exponential backoff health check (`/health`) to ensure the server is ready before measurement begins.
+3.  **Client Execution**: Sequential requests are made.
+    *   **Measurement**: `time.perf_counter()` captures the delta between request initiation and response completion.
+4.  **Calculations**:
+    *   `Average Latency (L)`: $\sum latencies / N$
+    *   `Authentication Overhead (ms)`: $L_{mTLS} - L_{TLS}$
+    *   `Overhead (%)`: $((L_{mTLS} / L_{TLS}) - 1) * 100$
+
+## 3. Evaluation Parameters
+
+| Parameter | Type | Description |
+| :--- | :--- | :--- |
+| `Iterations (N)` | Integer | Number of request-response cycles per mode. |
+| `Latency` | Float (ms) | Total end-to-end time for the HTTPS POST request. |
+| `Auth Mode` | ENUM | Either `Standard TLS` or `mTLS (Certificate-Mandatory)`. |
+| `Payload Size` | Bytes | Constant JSON packet (approx. 200 bytes) simulating sensor data. |
+| `Verification Depth`| Integer | 1 (direct signing by Root CA). |
+
+## 4. Operational Flow for Another AI
+1.  **Init**: Call [scripts/generate_certificates.py](file:///e:/2026/Dessertation/Dessertation/scripts/generate_certificates.py) to create the `.pem` files.
+2.  **Server**: Run `cloud_server/run_server.py mtls`. It listens on `8443`.
+3.  **Client**: Run `edge_client/client.py mtls`. It loads `client_cert.pem` and `client_key.pem`.
+4.  **Analyze**: Compare the results in [results/performance_analysis.json](file:///e:/2026/Dessertation/Dessertation/results/performance_analysis.json).
+5.  **Visualize**: Use [gui_app.py](file:///e:/2026/Dessertation/Dessertation/gui_app.py) or `benchmarking/visualize.py` to generate Matplotlib bar charts showing the 0.5ms - 5.0ms delta.
+
+## 5. Potential Research Discussion Points
+*   **Zero-Trust Identity**: mTLS moves the root of trust from "network perimeter/IP" to "cryptographic identity."
+*   **Handshake Overhead**: The overhead observed is primarily during the **Initial Handshake** (exchange of client certs). Subsequent requests in the same session (if keep-alive is active) would show near-zero overhead.
+*   **Resource Constraints**: RSA-2048 is computationally heavy; a future recommendation would be the implementation of **ECDSA (Elliptic Curve)** for even lower overhead.
